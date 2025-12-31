@@ -14,9 +14,19 @@ if not os.getenv("ENV"):
 cors_middleware.add(app)
 static_middleware.add(app)
 
-create_database()
+# Try to create database, but don't fail if it's not available
+try:
+    create_database()
+except Exception as e:
+    print(f"Warning: Could not create database: {e}")
+    print("Continuing anyway - database might already exist or PostgreSQL might not be running")
+
 # Initialize the database
-Base.metadata.create_all(bind=engine)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as e:
+    print(f"Warning: Could not create tables: {e}")
+    print("Make sure PostgreSQL is running and database connection is configured correctly")
 
 # Include routers
 app.include_router(auth_controller.router, prefix="/auth", tags=["auth"])

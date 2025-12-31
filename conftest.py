@@ -8,7 +8,7 @@ from config import get_settings
 from unittest.mock import patch, MagicMock
 
 # Configure test database connection
-DATABASE = f"{get_settings().DATABASE_URL}{get_settings().DATABASE_NAME}"
+DATABASE = get_settings().DATABASE_URL
 engine = create_engine(DATABASE)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

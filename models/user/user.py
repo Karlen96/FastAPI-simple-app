@@ -16,7 +16,7 @@ class User(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(
         timezone.utc), nullable=False)
 
-    def __init__(self, email: String, password: String):
+    def __init__(self, email: str, password: str):
         self.id = str(uuid.uuid4())
         self.email = email
         self.hashed_password = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
