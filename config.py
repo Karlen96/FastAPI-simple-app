@@ -1,46 +1,26 @@
-import os
-from functools import lru_cache
+"""
+Простая конфигурация для FastAPI приложения
+
+Здесь настраиваются параметры подключения к базе данных и секретный ключ.
+Измените эти значения под вашу систему.
+"""
 from getpass import getuser
 
+# Получаем имя текущего пользователя системы (для macOS/Linux)
+DB_USER = getuser()  # Можно изменить на "postgres" или другое имя пользователя
 
-# Get current system user (works on macOS/Linux)
-_DEFAULT_DB_USER = os.getenv("DB_USER", getuser())
+# Настройки базы данных
+DATABASE_NAME = "example_db"  # Имя вашей базы данных
+DATABASE_HOST = "localhost"   # Адрес PostgreSQL сервера
+DATABASE_PORT = 5432          # Порт PostgreSQL
+DATABASE_PASSWORD = ""        # Пароль (если нужен, укажите здесь)
 
+# Формируем URL для подключения к базе данных
+# Формат: postgresql+psycopg://пользователь:пароль@хост:порт/база_данных
+if DATABASE_PASSWORD:
+    DATABASE_URL = f"postgresql+psycopg://{DB_USER}:{DATABASE_PASSWORD}@{DATABASE_HOST}:{DATABASE_PORT}/{DATABASE_NAME}"
+else:
+    DATABASE_URL = f"postgresql+psycopg://{DB_USER}@{DATABASE_HOST}:{DATABASE_PORT}/{DATABASE_NAME}"
 
-class Settings:
-    DATABASE_URL = os.getenv(
-        "DATABASE_URL",
-        f"postgresql+psycopg://{_DEFAULT_DB_USER}@localhost:5432/example_prod"
-    )
-    DATABASE_NAME = os.getenv("DATABASE_NAME", "example_prod")
-    SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key-change-in-production")
-
-
-class DevSettings(Settings):
-    DATABASE_URL = os.getenv(
-        "DATABASE_URL",
-        f"postgresql+psycopg://{_DEFAULT_DB_USER}@localhost:5432/example_dev"
-    )
-    DATABASE_NAME = os.getenv("DATABASE_NAME", "example_dev")
-    SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
-
-
-class TestSettings(Settings):
-    """Test settings class"""
-    DATABASE_URL = os.getenv(
-        "DATABASE_URL",
-        f"postgresql+psycopg://{_DEFAULT_DB_USER}@localhost:5432/example_test"
-    )
-    DATABASE_NAME = os.getenv("DATABASE_NAME", "example_test")
-    SECRET_KEY = os.getenv("SECRET_KEY", "test-secret-key")
-
-
-@lru_cache
-def get_settings():
-    """Return settings based on ENV variable"""
-    env = os.getenv("ENV", "dev")
-    if env == "test":
-        return TestSettings()
-    if env == "dev":
-        return DevSettings()
-    return Settings()
+# Секретный ключ для JWT токенов (измените на свой!)
+SECRET_KEY = "your-secret-key-change-this-in-production"

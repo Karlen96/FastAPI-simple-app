@@ -1,32 +1,75 @@
-import os
+"""
+Главный файл FastAPI приложения
+
+АВТОМАТИЧЕСКАЯ НАСТРОЙКА БД:
+1. При запуске автоматически создается база данных (если не существует)
+2. Автоматически создаются все таблицы на основе моделей
+3. Если вы изменили модель - используйте recreate_tables() из create_db.py
+"""
 from fastapi import FastAPI
 from database import Base, engine
 from controllers.auth_controller import auth_controller
-from create_db import create_database
+from controllers.admin_controller import admin_controller
+from controllers.user_controller import user_controller
 from middlewares import cors_middleware
 from middlewares import static_middleware
+from create_db import create_database, add_role_column_if_not_exists
 
-app = FastAPI()
+# Импортируем модели для автоматического создания таблиц
+from models.user.user import User
+from models.task.task import Task, TaskTranslation
 
-if not os.getenv("ENV"):
-    os.environ["ENV"] = "dev"
+# Создаем FastAPI приложение
+app = FastAPI(
+    title="FastAPI Backend",
+    description="Простое FastAPI приложение с PostgreSQL",
+    version="1.0.0"
+)
 
+# Подключаем middleware
 cors_middleware.add(app)
 static_middleware.add(app)
 
-# Try to create database, but don't fail if it's not available
+# АВТОМАТИЧЕСКОЕ СОЗДАНИЕ БАЗЫ ДАННЫХ И ТАБЛИЦ
+print("\n🔧 Настройка базы данных...")
+
+# 1. Создаем базу данных (если не существует)
 try:
     create_database()
 except Exception as e:
-    print(f"Warning: Could not create database: {e}")
-    print("Continuing anyway - database might already exist or PostgreSQL might not be running")
+    print(f"⚠ Не удалось создать БД: {e}")
+    print("   Продолжаем работу...")
 
-# Initialize the database
+# 2. Создаем все таблицы на основе моделей
+# Если таблицы уже существуют - ничего не произойдет
 try:
     Base.metadata.create_all(bind=engine)
+    print("✓ Таблицы готовы")
+    
+    # 3. Проверяем и добавляем колонку role, если её нет (безопасное обновление)
+    try:
+        add_role_column_if_not_exists()
+    except Exception as e:
+        print(f"⚠ Не удалось проверить колонку role: {e}")
+        
 except Exception as e:
-    print(f"Warning: Could not create tables: {e}")
-    print("Make sure PostgreSQL is running and database connection is configured correctly")
+    print(f"⚠ Не удалось создать таблицы: {e}")
+    print("   Проверьте подключение к PostgreSQL")
 
-# Include routers
+print("✓ Приложение готово к работе!\n")
+
+# Подключаем роутеры (API endpoints)
 app.include_router(auth_controller.router, prefix="/auth", tags=["auth"])
+app.include_router(admin_controller.router, prefix="/admin", tags=["admin"])
+app.include_router(user_controller.router, prefix="/user", tags=["user"])
+
+
+# Простой endpoint для проверки работы
+@app.get("/")
+def read_root():
+    """Главная страница API"""
+    return {
+        "message": "FastAPI Backend работает!",
+        "docs": "/docs",
+        "auth": "/auth"
+    }

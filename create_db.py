@@ -1,92 +1,219 @@
-import os
+"""
+Управление базой данных PostgreSQL
+
+ПРОСТОЕ ОБЪЯСНЕНИЕ:
+1. База данных (БД) - это контейнер для таблиц (как папка для файлов)
+2. Таблицы - это структура для хранения данных (например, таблица "users")
+3. Модели в models/ - это описание таблиц на Python
+
+КАК РАБОТАЕТ ОБНОВЛЕНИЕ:
+- Если вы изменили модель (добавили поле, новую таблицу):
+  * SQLAlchemy НЕ обновляет существующие таблицы автоматически!
+  * Используйте recreate_tables() чтобы пересоздать таблицы (данные удалятся!)
+  * Или вручную измените таблицу через SQL
+
+В РАЗРАБОТКЕ:
+- Используйте recreate_tables() - быстро, но удаляет все данные
+- В продакшене используйте миграции (Alembic) - сохраняет данные
+"""
 from sqlalchemy import create_engine, text
-from config import get_settings
-from urllib.parse import urlparse
+from config import DATABASE_NAME, DB_USER, DATABASE_HOST, DATABASE_PORT, DATABASE_PASSWORD
 
 
-def get_postgres_server_url(database_url: str) -> str:
-    """Extract server URL without database name"""
-    parsed = urlparse(database_url)
-    # Reconstruct URL with 'postgres' as default database
-    return f"{parsed.scheme}://{parsed.netloc}/postgres"
+def get_postgres_server_url() -> str:
+    """
+    Получает URL для подключения к серверу PostgreSQL (без указания базы данных)
+    Нужно для создания/удаления базы данных
+    """
+    if DATABASE_PASSWORD:
+        return f"postgresql+psycopg://{DB_USER}:{DATABASE_PASSWORD}@{DATABASE_HOST}:{DATABASE_PORT}/postgres"
+    else:
+        return f"postgresql+psycopg://{DB_USER}@{DATABASE_HOST}:{DATABASE_PORT}/postgres"
 
 
-# Function to create the database if it does not exist
 def create_database():
     """
-    Attempts to create the database if it doesn't exist.
-    This function is safe to call even if the database already exists or PostgreSQL is not available.
+    Создает базу данных, если её еще нет
+    
+    Использование:
+        python create_db.py
+        или
+        from create_db import create_database
+        create_database()
     """
-    settings = get_settings()
-    database_name = settings.DATABASE_NAME
+    print(f"Создание базы данных '{DATABASE_NAME}'...")
     
     try:
-        # Create engine to connect to PostgreSQL server (using 'postgres' database)
-        server_url = get_postgres_server_url(settings.DATABASE_URL)
+        # Подключаемся к серверу PostgreSQL (к базе 'postgres')
+        server_url = get_postgres_server_url()
         engine = create_engine(
             server_url,
-            isolation_level="AUTOCOMMIT",
-            pool_pre_ping=True,
-            connect_args={"connect_timeout": 5}  # 5 second timeout
+            isolation_level="AUTOCOMMIT",  # Автокоммит для создания БД
+            connect_args={"connect_timeout": 5}
         )
         
-        # Connect to PostgreSQL server and drop database if in test mode
-        if os.getenv("ENV") == "test":
-            try:
-                with engine.connect() as connection:
-                    # Terminate existing connections to the database
-                    connection.execute(
-                        text(f"""
-                        SELECT pg_terminate_backend(pg_stat_activity.pid)
-                        FROM pg_stat_activity
-                        WHERE pg_stat_activity.datname = '{database_name}'
-                        AND pid <> pg_backend_pid();
-                        """)
-                    )
-                    connection.execute(
-                        text(f"DROP DATABASE IF EXISTS {database_name}"))
-                    print(f"Database '{database_name}' dropped (test mode).")
-            except Exception as e:
-                print(f"Warning: Error dropping database: {e}")
-
-        # Create the database if it does not exist
-        try:
-            with engine.connect() as connection:
-                # Check if database exists first
-                result = connection.execute(
-                    text(f"""
-                    SELECT 1 FROM pg_database WHERE datname = '{database_name}'
-                    """)
-                )
-                exists = result.fetchone() is not None
-                
-                if not exists:
-                    connection.execute(
-                        text(f"CREATE DATABASE {database_name}"))
-                    print(f"Database '{database_name}' created successfully.")
-                else:
-                    print(f"Database '{database_name}' already exists.")
-        except Exception as e:
-            # If the database already exists, this exception is expected
-            error_msg = str(e).lower()
-            if "already exists" in error_msg or "duplicate" in error_msg:
-                print(f"Database '{database_name}' already exists.")
+        with engine.connect() as connection:
+            # Проверяем, существует ли база данных
+            result = connection.execute(
+                text(f"SELECT 1 FROM pg_database WHERE datname = '{DATABASE_NAME}'")
+            )
+            exists = result.fetchone() is not None
+            
+            if exists:
+                print(f"✓ База данных '{DATABASE_NAME}' уже существует")
             else:
-                # Re-raise the exception so caller can handle it
-                raise
+                # Создаем базу данных
+                connection.execute(text(f"CREATE DATABASE {DATABASE_NAME}"))
+                print(f"✓ База данных '{DATABASE_NAME}' успешно создана!")
+                
     except Exception as e:
-        # Re-raise connection errors so they can be handled by the caller
-        error_msg = str(e).lower()
-        if "connection" in error_msg or "role" in error_msg or "does not exist" in error_msg:
-            raise ConnectionError(
-                f"Cannot connect to PostgreSQL. "
-                f"Make sure PostgreSQL is running and the user/role exists. "
-                f"Error: {e}"
-            ) from e
+        print(f"✗ Ошибка при создании базы данных: {e}")
+        print("\nПроверьте:")
+        print("1. PostgreSQL запущен? (brew services start postgresql@14)")
+        print("2. Пользователь существует? (создайте: createuser -s postgres)")
+        print("3. Правильные настройки в config.py?")
         raise
 
 
-# Main execution to create the database and tables
+def drop_database():
+    """
+    Удаляет базу данных (ОСТОРОЖНО! Все данные будут удалены!)
+    
+    Использование:
+        from create_db import drop_database
+        drop_database()
+    """
+    print(f"Удаление базы данных '{DATABASE_NAME}'...")
+    
+    try:
+        server_url = get_postgres_server_url()
+        engine = create_engine(
+            server_url,
+            isolation_level="AUTOCOMMIT",
+            connect_args={"connect_timeout": 5}
+        )
+        
+        with engine.connect() as connection:
+            # Завершаем все активные подключения к базе данных
+            connection.execute(text(f"""
+                SELECT pg_terminate_backend(pg_stat_activity.pid)
+                FROM pg_stat_activity
+                WHERE pg_stat_activity.datname = '{DATABASE_NAME}'
+                AND pid <> pg_backend_pid();
+            """))
+            
+            # Удаляем базу данных
+            connection.execute(text(f"DROP DATABASE IF EXISTS {DATABASE_NAME}"))
+            print(f"✓ База данных '{DATABASE_NAME}' удалена")
+            
+    except Exception as e:
+        print(f"✗ Ошибка при удалении базы данных: {e}")
+        raise
+
+
+def create_tables():
+    """
+    Создает все таблицы в базе данных на основе моделей
+    
+    ВАЖНО: Если таблицы уже существуют - ничего не произойдет!
+    Если вы изменили модель (добавили поле) - используйте recreate_tables()
+    """
+    from database import Base, engine
+    
+    print("Создание таблиц...")
+    try:
+        Base.metadata.create_all(bind=engine)
+        print("✓ Все таблицы готовы!")
+    except Exception as e:
+        print(f"✗ Ошибка: {e}")
+        raise
+
+
+def add_role_column_if_not_exists():
+    """
+    Добавляет колонку 'role' в таблицу users, если её нет
+    
+    Безопасный способ обновить таблицу без потери данных
+    """
+    from database import engine
+    from sqlalchemy import text
+    
+    print("Проверка колонки 'role' в таблице users...")
+    try:
+        with engine.connect() as connection:
+            # Проверяем, существует ли колонка role
+            result = connection.execute(text("""
+                SELECT column_name 
+                FROM information_schema.columns 
+                WHERE table_name='users' AND column_name='role'
+            """))
+            
+            if result.fetchone() is None:
+                # Колонки нет - добавляем её
+                print("  Колонка 'role' не найдена, добавляем...")
+                connection.execute(text("""
+                    ALTER TABLE users 
+                    ADD COLUMN role VARCHAR NOT NULL DEFAULT 'user'
+                """))
+                connection.commit()
+                print("✓ Колонка 'role' успешно добавлена!")
+            else:
+                print("✓ Колонка 'role' уже существует")
+    except Exception as e:
+        print(f"✗ Ошибка при добавлении колонки: {e}")
+        raise
+
+
+def recreate_tables():
+    """
+    ПЕРЕСОЗДАЕТ все таблицы (удаляет старые и создает новые)
+    
+    ⚠️ ВНИМАНИЕ: Все данные будут удалены!
+    
+    Используйте это когда:
+    - Добавили новое поле в модель
+    - Создали новую модель (таблицу)
+    - Изменили структуру таблицы
+    
+    Пример:
+        from create_db import recreate_tables
+        recreate_tables()
+    """
+    from database import Base, engine
+    
+    print("⚠ Пересоздание таблиц (все данные будут удалены!)...")
+    try:
+        # Удаляем все таблицы
+        Base.metadata.drop_all(bind=engine)
+        print("✓ Старые таблицы удалены")
+        
+        # Создаем таблицы заново
+        Base.metadata.create_all(bind=engine)
+        print("✓ Новые таблицы созданы!")
+        print("  Теперь структура таблиц соответствует вашим моделям")
+    except Exception as e:
+        print(f"✗ Ошибка: {e}")
+        raise
+
+
+def drop_tables():
+    """
+    Удаляет все таблицы (ОСТОРОЖНО! Все данные будут удалены!)
+    """
+    from database import Base, engine
+    
+    print("Удаление всех таблиц...")
+    try:
+        Base.metadata.drop_all(bind=engine)
+        print("✓ Все таблицы удалены!")
+    except Exception as e:
+        print(f"✗ Ошибка: {e}")
+        raise
+
+
+# Если запускаем файл напрямую - создаем базу данных
 if __name__ == "__main__":
-    # Create the database if it does not exist
     create_database()
+    print("\n✓ База данных готова!")
+    print("\nТеперь таблицы создадутся автоматически при запуске приложения")
+    print("Или создайте вручную: python -c 'from create_db import create_tables; create_tables()'")
