@@ -81,3 +81,6 @@ coverage.xml
 # Logs and databases
 *.log
 *.sqlite3
+
+# Uploaded images
+task_images/

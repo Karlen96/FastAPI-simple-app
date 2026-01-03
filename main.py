@@ -7,6 +7,7 @@
 3. Если вы изменили модель - используйте recreate_tables() из create_db.py
 """
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from database import Base, engine
 from controllers.auth_controller import auth_controller
 from controllers.admin_controller import admin_controller
@@ -14,6 +15,8 @@ from controllers.user_controller import user_controller
 from middlewares import cors_middleware
 from middlewares import static_middleware
 from create_db import create_database
+from config import TASK_IMAGES_DIR, TASK_IMAGES_URL_PREFIX
+import os
 
 # Импортируем модели для автоматического создания таблиц
 from models.user.user import User
@@ -29,6 +32,11 @@ app = FastAPI(
 # Подключаем middleware
 cors_middleware.add(app)
 static_middleware.add(app)
+
+# Подключаем статические файлы для изображений задач
+if os.path.exists(TASK_IMAGES_DIR):
+    app.mount(TASK_IMAGES_URL_PREFIX, StaticFiles(directory=TASK_IMAGES_DIR), name="task_images")
+    print(f"✓ Изображения задач доступны по {TASK_IMAGES_URL_PREFIX}/")
 
 # АВТОМАТИЧЕСКОЕ СОЗДАНИЕ БАЗЫ ДАННЫХ И ТАБЛИЦ
 print("\n🔧 Настройка базы данных...")

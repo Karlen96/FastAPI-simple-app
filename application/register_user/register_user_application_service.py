@@ -1,16 +1,11 @@
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from models.user.user import User
+from schemas.auth_schemas import UserSignUpRequest
 from shared.transaction_manager import TransactionManager
 
 
-class UserRegistrationData(BaseModel):
-    email: str
-    password: str
-
-
-def execute(params: UserRegistrationData, db: Session):
+def execute(params: UserSignUpRequest, db: Session):
     """
     Creates a new user in the database with a transaction.
     """
@@ -23,6 +18,6 @@ def execute(params: UserRegistrationData, db: Session):
             session.add(new_user)
 
     except IntegrityError as e:
-            raise ValueError('User already registered') from e
+        raise ValueError('User already registered') from e
 
     return new_user

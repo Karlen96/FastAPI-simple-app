@@ -4,6 +4,7 @@ User repository for performing CRUD operations on the User model.
 This module provides methods to save a new user, retrieve a user by their ID,
 and retrieve a user by their email from the database.
 """
+from pydantic import EmailStr
 from sqlalchemy.orm import Session
 from models.user.user import User
 
@@ -28,7 +29,7 @@ class UserRepository:
         return session.query(User).filter(User.id == user_id).first()
 
     @staticmethod
-    def get_by_email(session: Session, email: str) -> (User | None):
+    def get_by_email(session: Session, email: EmailStr) -> (User | None):
         """
         Retrieves a user from the database by their email address.
 

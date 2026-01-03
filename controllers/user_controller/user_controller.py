@@ -4,12 +4,19 @@
 Доступен для всех авторизованных пользователей
 - Получение списка задач
 """
+"""
+Контроллер для обычных пользователей
+
+Доступен для всех авторизованных пользователей
+- Получение списка задач
+"""
 from sqlalchemy.orm import Session
 from fastapi import APIRouter, Depends
 from database import get_db
 from repositories.task_repository.task_repository import TaskRepository
 from models.user.user import User
 from shared.auth import get_current_user
+from config import TASK_IMAGES_URL_PREFIX
 
 router = APIRouter()
 
@@ -47,9 +54,14 @@ async def get_tasks(
             )
         
         if translation:
+            # Формируем полный URL для изображения
+            image_url = None
+            if task.image_path:
+                image_url = f"{TASK_IMAGES_URL_PREFIX}/{task.image_path}"
+            
             result.append({
                 "id": task.id,
-                "image_path": task.image_path,
+                "image_path": image_url,  # Полный путь для доступа к изображению
                 "question": translation.question,
                 "language": translation.language
             })
