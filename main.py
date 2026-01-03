@@ -41,21 +41,33 @@ if os.path.exists(TASK_IMAGES_DIR):
 # АВТОМАТИЧЕСКОЕ СОЗДАНИЕ БАЗЫ ДАННЫХ И ТАБЛИЦ
 print("\n🔧 Настройка базы данных...")
 
-# 1. Создаем базу данных (если не существует)
-try:
-    create_database()
-except Exception as e:
-    print(f"⚠ Не удалось создать БД: {e}")
-    print("   Продолжаем работу...")
+# В Docker база данных уже создана через docker-compose
+# Локально можно создать через create_database()
+import os
+if os.getenv("DATABASE_HOST") != "db":  # Не в Docker
+    try:
+        create_database()
+    except Exception as e:
+        print(f"⚠ Не удалось создать БД: {e}")
+        print("   Продолжаем работу...")
 
-# 2. Создаем все таблицы на основе моделей
-# Если таблицы уже существуют - ничего не произойдет
-try:
-    Base.metadata.create_all(bind=engine)
-    print("✓ Таблицы готовы")
-except Exception as e:
-    print(f"⚠ Не удалось создать таблицы: {e}")
-    print("   Проверьте подключение к PostgreSQL")
+# Ожидание готовности БД (особенно важно в Docker)
+import time
+max_retries = 10
+retry_count = 0
+while retry_count < max_retries:
+    try:
+        Base.metadata.create_all(bind=engine)
+        print("✓ Таблицы готовы")
+        break
+    except Exception as e:
+        retry_count += 1
+        if retry_count < max_retries:
+            print(f"⚠ Попытка подключения {retry_count}/{max_retries}...")
+            time.sleep(2)
+        else:
+            print(f"⚠ Не удалось создать таблицы: {e}")
+            print("   Проверьте подключение к PostgreSQL")
 
 print("✓ Приложение готово к работе!\n")
 

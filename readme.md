@@ -296,3 +296,16 @@ A: SQLAlchemy не обновляет существующие таблицы а
 ---
 
 Удачи в изучении FastAPI! 🚀
+
+## 📖 docker commands
+
+код чтоб стирать все
+[//]: # (docker compose down -v)
+
+[//]: # (docker compose up --build)
+ 
+В Docker: 
+docker compose up --build
+
+Локально:
+uvicorn main:app --reload 

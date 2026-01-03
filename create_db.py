@@ -16,8 +16,21 @@
 - Используйте recreate_tables() - быстро, но удаляет все данные
 - В продакшене используйте миграции (Alembic) - сохраняет данные
 """
+import os
 from sqlalchemy import create_engine, text
-from config import DATABASE_NAME, DB_USER, DATABASE_HOST, DATABASE_PORT, DATABASE_PASSWORD
+from config import DATABASE_URL
+
+# Получаем параметры из DATABASE_URL или переменных окружения
+def get_db_config():
+    """Получает конфигурацию БД из переменных окружения или config"""
+    db_name = os.getenv("DATABASE_NAME", "example_db")
+    db_user = os.getenv("DB_USER", "postgres")
+    db_host = os.getenv("DATABASE_HOST", "localhost")
+    db_port = int(os.getenv("DATABASE_PORT", "5432"))
+    db_password = os.getenv("DATABASE_PASSWORD", "")
+    return db_name, db_user, db_host, db_port, db_password
+
+DATABASE_NAME, DB_USER, DATABASE_HOST, DATABASE_PORT, DATABASE_PASSWORD = get_db_config()
 
 
 def get_postgres_server_url() -> str:

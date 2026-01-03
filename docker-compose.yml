@@ -1,0 +1,43 @@
+services:
+  app:
+    build: .
+    container_name: fastapi_app
+    ports:
+      - "8000:8000"
+    environment:
+      # Настройки для подключения к БД в Docker
+      DATABASE_HOST: db  # Имя сервиса из docker-compose
+      DATABASE_PORT: 5432
+      DATABASE_NAME: example_db
+      DB_USER: postgres
+      DATABASE_PASSWORD: postgres
+      # Или можно использовать полный DATABASE_URL:
+      # DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/example_db
+    env_file:
+      - .env  # Опционально, если есть .env файл
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  db:
+    image: postgres:15
+    container_name: postgres_db
+    ports:
+      - "5434:5432"  # Локальный порт 5434, чтобы не конфликтовать с локальным PostgreSQL
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: example_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
