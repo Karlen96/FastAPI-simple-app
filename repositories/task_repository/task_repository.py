@@ -24,7 +24,7 @@ class TaskRepository:
         return session.query(Task).filter(Task.id == task_id).first()
 
     @staticmethod
-    def get_all(session: Session) -> list[Task]:
+    def get_all(session: Session) -> list[type[Task]]:
         """Получает все задачи со всеми переводами"""
         return session.query(Task).all()
 
