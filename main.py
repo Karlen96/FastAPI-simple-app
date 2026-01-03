@@ -13,7 +13,7 @@ from controllers.admin_controller import admin_controller
 from controllers.user_controller import user_controller
 from middlewares import cors_middleware
 from middlewares import static_middleware
-from create_db import create_database, add_role_column_if_not_exists
+from create_db import create_database
 
 # Импортируем модели для автоматического создания таблиц
 from models.user.user import User
@@ -45,13 +45,6 @@ except Exception as e:
 try:
     Base.metadata.create_all(bind=engine)
     print("✓ Таблицы готовы")
-    
-    # 3. Проверяем и добавляем колонку role, если её нет (безопасное обновление)
-    try:
-        add_role_column_if_not_exists()
-    except Exception as e:
-        print(f"⚠ Не удалось проверить колонку role: {e}")
-        
 except Exception as e:
     print(f"⚠ Не удалось создать таблицы: {e}")
     print("   Проверьте подключение к PostgreSQL")

@@ -7,7 +7,7 @@
 ⚠️ ВНИМАНИЕ: Это удалит все данные из таблиц и пересоздаст их!
 Используйте только в разработке!
 """
-from create_db import recreate_tables, add_role_column_if_not_exists
+from create_db import recreate_tables
 
 if __name__ == "__main__":
     recreate_tables()
